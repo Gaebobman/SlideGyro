@@ -2,7 +2,7 @@
 
 ## 자동 테스트 (JVM, 2026-11-30)
 
-`./gradlew test` → **74 tests, 0 failures** (JDK 17.0.21, Gradle 8.9). 물리 Bluetooth·센서 없이 Fake 포트로 실행한다. 이 결과는 소프트웨어 검증이며 하드웨어 검증이 아니다.
+`./gradlew test` → **80 tests, 0 failures** (JDK 17.0.21, Gradle 8.9). 물리 Bluetooth·센서 없이 Fake 포트로 실행한다. 이 결과는 소프트웨어 검증이며 하드웨어 검증이 아니다.
 
 | 클래스 | 건수 | 검증 내용 |
 |---|---|---|
@@ -10,8 +10,8 @@
 | `HidDescriptorLayoutTest` | 6 | Descriptor 파싱: Report 1/2/3 길이 = 8/5/2 B, 상대축 −127..127, modifier bit 순서, domain usage = upstream HidKeyCode |
 | `HidReportEncoderTest` | 7 | Ctrl+L / Cmd+A 인코딩, Release = 전부 0, Mouse 클램프·2의 보수, 버튼 마스크, Consumer LE |
 | `ShortcutMapperTest` | 5 | 3개 프로필 × 6개 명령, Ctrl/Cmd 구분, Slides 토글, 저장 키 왕복 |
-| `OrientationMathTest` | 9 | yaw/pitch 부호, 롤 무관, 수직 자세 fallback, q/−q 동일, **자이로 투영 = 쿼터니언 경로(무작위 200 자세)** |
-| `MotionProcessorTest` | 10 | px/deg 감도, 축 방향, 반전, Dead Zone(0.5°/s drift 10초 → 0 px), 스케일 Dead Zone, Low-pass, 가속, bias, 비정상 dt |
+| `OrientationMathTest` | 10 | 빔 방위각·고도 부호, 비틀어 쥐기·들기 무관(실기기 회귀), roll 무시, 방위각 ±180° 래핑, 수직 근처 감쇠, **자이로 투영 = 쿼터니언 경로** |
+| `MotionProcessorTest` | 14 | Direct: 각도 정비례, 느린 이동 보존, 원위치 복귀, 떨림 억제 / Accelerated: 아래 | px/deg 감도, 축 방향, 반전, Dead Zone(0.5°/s drift 10초 → 0 px), 스케일 Dead Zone, Low-pass, 가속, bias, 비정상 dt |
 | `DeltaAccumulatorTest` | 6 | 소수부 보존, 음수 절삭, ±127 분할(300 → 127,127,46), 대기량 상한, clear, NaN |
 | `BiasEstimatorTest` | 3 | 평균, 움직임 거부, 샘플 부족 |
 | `PresentationSessionControllerTest` | 24 | 아래 통합 시나리오 |

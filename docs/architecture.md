@@ -56,26 +56,26 @@ Connection State는 Linkpad의 `ConnectionState`(Idle, Disconnected, Connecting,
 ```
 SensorManager (100 Hz 요청, HandlerThread)
   └ GAME_ROTATION_VECTOR → ROTATION_VECTOR → GYROSCOPE+ACCELEROMETER → NONE(터치패드)
-OrientationMath
-  ├ 쿼터니언: q_Δ(world) = q_cur · q_prev⁻¹  (= q_prev · [q_prev⁻¹ · q_cur] · q_prev⁻¹, 즉 body delta의 world 표현)
-  │   회전벡터 r = 2·atan2(|v|, w)·v/|v|
-  │   yaw   = r · up(0,0,1)                       (+ = 왼쪽으로 돌림)
-  │   pitch = r · normalize(pointing × up)        (pointing = 기기 +Y, + = 윗변 들기)
-  │   pointing이 거의 수직이면 pitch 축 = 기기 +X
-  └ 자이로: yawRate = ω·ĝ, pitchRate = ω·normalize(ŷ×ĝ)  (ĝ = 저역통과한 가속도 = 위쪽)
+OrientationMath — 가상 레이저 빔 (실기기 테스트 후 확정)
+  빔 축 d = 기기 +Y(윗변, 기본) 또는 −Z(뒷면), 설정으로 고정
+  ├ 쿼터니언: d_w = q·d·q⁻¹ (기기→ENU)
+  │   수평 = Δazimuth(d_w)  (반시계 = 왼쪽 +, 고도로 축소하지 않음 — 평면 벽 위 점처럼)
+  │          빔이 73°보다 가파르면 cos(고도)/0.3 비율로 서서히 0
+  │   수직 = Δelevation(d_w) (+ = 위)
+  │   → 빔 축을 중심으로 비트는 회전(roll)은 정확히 0: 쥐는 각도와 무관
+  └ 자이로: d' = ω×d, 고도율 = d'·û / cosθ, 방위율 = ((û×h)·d') / cos²θ  (û = 저역통과 가속도 = 위)
 MotionProcessor (센서 스레드)
-  1 rate = Δ/dt − bias      (dt ≤ 0 또는 > 100 ms 샘플은 버림)
-  2 EMA low-pass            (smoothing 0–0.9)
-  3 반경 Dead Zone          (deg/s, 임계값에서 0부터 선형 증가)
-  4 감도                    (px/deg = level × 5)
-  5 가속                    (1 + a·clamp((v−20°/s)/60, 0, 2))
-  6 축 부호·반전            (dx = −yaw·k, dy = −pitch·k)
+  DIRECT (기본): 누른 뒤 누적 각 변위 → EMA → 0.08° 위치 히스테리시스 → px (각도에 정비례,
+                 되돌리면 원위치, 속도 Dead Zone·가속 없음)
+  ACCELERATED: rate = Δ/dt − bias → EMA → 반경 Dead Zone(deg/s) → 감도 → 가속(1 + a·clamp((v−20)/60,0,2))
+  공통: 감도 px/deg = level × 5, 반전, dx = −수평·k, dy = −수직·k
 DeltaAccumulator (동기화)   소수부 보존, 대기량 ±1024 px 상한, 꺼낼 때 ±127로 분할
 Report ticker (컨트롤러 코루틴, 기본 60 Hz)   센서 주기와 무관하게 정수부만 꺼내 전송
 HidReportSender coalesce 루프 (8 ms)          Report ID 2 전송, 대기 Motion ±1016 상한
 ```
 
-- 롤(손에 쥔 각도)과 무관: yaw·pitch를 세계 좌표계 축으로 정의하기 때문. `OrientationMathTest.yawIsIndependentOfRollGrip`, 자이로 경로와 쿼터니언 경로의 일치는 `gyroProjectionAgreesWithQuaternionPath`(무작위 자세 200개)로 검증.
+- 쥐는 각도와 무관: `OrientationMathTest.topEdgeSwingIndependentOfRaiseAndTwist`(들기 0–45° × 비틀기 4종), `resultIndependentOfTwistInHand`(뒷면 빔 15종), 자이로 경로와 쿼터니언 경로 일치는 `gyroProjectionAgreesWithQuaternionPath`(무작위 자세 100개 이상)로 검증.
+- 볼륨 키: `PresenterKeyRouter`가 Present 화면이 보이고 연결된 동안만 볼륨 아래(누르는 동안 레이저)·위(다음)를 가로챈다. 그 외에는 Linkpad의 볼륨 키 처리로 넘긴다.
 - 추적 시작마다 `MotionSource.start()`가 새 기준 방향을 잡는다(첫 샘플은 기준만 설정, 이동 없음). 이전 세션 방향을 재사용하지 않는다.
 - Calibration: 1초 정지 상태에서 각속도 평균을 bias로 저장. 6°/s 이상 움직이면 실패.
 

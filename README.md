@@ -8,8 +8,7 @@
 - 인터넷 권한 없음, 분석·텔레메트리 없음, 설정은 기기 안 DataStore에만 저장
 - Root·USB 동글 불필요
 
-> 상태: **Software Implementation Complete / Hardware Validation Pending.**
-> 빌드·단위 테스트·lint는 통과했으나 실제 휴대폰과 Windows/macOS 호스트에서의 동작은 아직 검증하지 않았다. 결과표는 [docs/compatibility.md](docs/compatibility.md).
+> 상태: **1차 실기기 검증 중.** Galaxy S26 Ultra(Android 17) × Windows 11에서 HID 연결·재연결·Air Mouse 동작 확인. macOS와 슬라이드 명령 개별 확인은 아직. 결과표는 [docs/compatibility.md](docs/compatibility.md).
 
 ## 기능
 
@@ -18,6 +17,8 @@
 | Presentation Profile | PowerPoint · Windows / PowerPoint · macOS / Google Slides 중 직접 선택, 마지막 선택 저장 |
 | 슬라이드 이동 | Next(→) / Previous(←), 탭 1회 = Press/Release 1쌍, 150 ms 터치 바운스 제거 |
 | Black Screen / Exit | B / Esc. Exit는 확인 대화상자 거침 |
+| 볼륨 키 | Present 화면에서 **볼륨 아래 = 누르는 동안 레이저**, 볼륨 위 = 다음 슬라이드 |
+| 포인터 | 폰 **윗변에서 빔이 나간다**고 보고 빔이 가리키는 방향 변화만큼 이동(Direct, 1:1). 비틀어 쥐어도 축이 섞이지 않음. 뒷면 빔·Accelerated 모드 선택 가능 |
 | Native Laser (Press-and-Hold) | 누르는 순간 기준 방향 재설정 → 레이저 ON 단축키 → Air Mouse 추적. 놓으면 추적 중지 → 대기 중 Motion 폐기 → 레이저 OFF → 전체 Release |
 | Google Slides 토글 처리 | L은 토글이므로 Host 상태를 *추정값*(Unknown / AssumedOff / AssumedOn)으로만 표시. 재연결 후 Unknown, 전송 실패 시 재전송 안 함, 수동 토글·재동기화 버튼 제공 |
 | Mouse Mode | 레이저 없이 Air Mouse로 커서 이동, Left Click, 터치패드 |
@@ -41,9 +42,9 @@ Linkpad에서 물려받은 Touchpad·Keyboard·Media·TV·Connect 탭도 그대�
 ## 사용법
 
 1. 앱 실행 → Bluetooth 권한 허용(Android 12+: 근처 기기).
-2. **Connect** 탭에서 호스트를 고르거나, PC의 Bluetooth 설정에서 휴대폰을 입력 장치로 페어링한다.
+2. **SlideGyro를 연 채로** Present 화면의 *Make visible* → PC의 Bluetooth 설정 → 장치 추가 → 휴대폰 선택. 앱을 닫은 상태로 페어링하면 PC가 일반 휴대폰으로 등록하므로, 그 경우 PC에서 장치를 제거하고 다시 한다.
 3. **Present** 탭에서 프로필 선택 → 발표 프로그램을 슬라이드 쇼로 시작.
-4. 휴대폰 윗변을 화면 쪽으로 향하게 들고 **LASER**를 누른 채 움직인다.
+4. 휴대폰 윗변을 화면 쪽으로 향하게 들고 **볼륨 아래 키**(또는 화면의 Laser)를 누른 채 스윙한다.
 5. 포인터가 저절로 흐르면 휴대폰을 책상에 내려놓고 **Calibrate**.
 
 ## 빌드
