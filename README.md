@@ -1,185 +1,84 @@
-<p align="center">
-  <img src="assets/banner.png" alt="Linkpad — wireless Bluetooth keyboard, mouse and media remote for Android" />
-</p>
+# SlideGyro
 
-<h1 align="center">Linkpad</h1>
+안드로이드 스마트폰을 Bluetooth 프레젠테이션 리모컨으로 쓰는 앱. 휴대폰의 자이로·가속도 센서로 Air Mouse를 만들고, 표준 Bluetooth HID(키보드 + 마우스)로 PowerPoint와 Google Slides의 **자체 레이저 포인터**를 켜고 움직인다.
 
-<p align="center">
-  <em>Turn your Android phone into a wireless keyboard, mouse, and media remote for any Bluetooth host. No companion app on the target device.</em>
-</p>
+**No Dongle. No Desktop Software. No Wi-Fi. Just Bluetooth.**
 
-<p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.btremote.app"><img alt="Get it on Google Play" src="https://img.shields.io/badge/Google_Play-Download-3DDC84?logo=google-play&logoColor=white" /></a>
-  <a href="https://www.android.com/"><img alt="Platform" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" /></a>
-  <a href="https://developer.android.com/"><img alt="Min SDK" src="https://img.shields.io/badge/minSdk-28-1976D2" /></a>
-  <a href="https://developer.android.com/"><img alt="Target SDK" src="https://img.shields.io/badge/targetSdk-35-1976D2" /></a>
-  <a href="https://kotlinlang.org/"><img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white" /></a>
-  <a href="https://github.com/Devdas-gupta/linkpad/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Devdas-gupta/linkpad?color=00E5C3&label=release" /></a>
-  <a href="#license"><img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey" /></a>
-</p>
+- PC 쪽 설치 프로그램·드라이버·서버 없음 (OS 기본 HID 드라이버만 사용)
+- 인터넷 권한 없음, 분석·텔레메트리 없음, 설정은 기기 안 DataStore에만 저장
+- Root·USB 동글 불필요
 
----
+> 상태: **Software Implementation Complete / Hardware Validation Pending.**
+> 빌드·단위 테스트·lint는 통과했으나 실제 휴대폰과 Windows/macOS 호스트에서의 동작은 아직 검증하지 않았다. 결과표는 [docs/compatibility.md](docs/compatibility.md).
 
-## Download
+## 기능
 
-<p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.btremote.app">
-    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80"/>
-  </a>
-</p>
+| 기능 | 내용 |
+|---|---|
+| Presentation Profile | PowerPoint · Windows / PowerPoint · macOS / Google Slides 중 직접 선택, 마지막 선택 저장 |
+| 슬라이드 이동 | Next(→) / Previous(←), 탭 1회 = Press/Release 1쌍, 150 ms 터치 바운스 제거 |
+| Black Screen / Exit | B / Esc. Exit는 확인 대화상자 거침 |
+| Native Laser (Press-and-Hold) | 누르는 순간 기준 방향 재설정 → 레이저 ON 단축키 → Air Mouse 추적. 놓으면 추적 중지 → 대기 중 Motion 폐기 → 레이저 OFF → 전체 Release |
+| Google Slides 토글 처리 | L은 토글이므로 Host 상태를 *추정값*(Unknown / AssumedOff / AssumedOn)으로만 표시. 재연결 후 Unknown, 전송 실패 시 재전송 안 함, 수동 토글·재동기화 버튼 제공 |
+| Mouse Mode | 레이저 없이 Air Mouse로 커서 이동, Left Click, 터치패드 |
+| 센서 없는 기기 | 레이저 버튼이 탭 토글로 바뀌고 터치패드로 포인터 이동 |
+| 설정 | 감도, 스무딩, Dead Zone, 가속, X/Y 반전, Motion Report Rate(30/60/90/120 Hz), 햅틱, 화면 켜짐 유지, 세로 고정, 정지 상태 Bias 보정(Calibration) |
 
-Or grab the latest APK directly from [GitHub Releases](https://github.com/Devdas-gupta/linkpad/releases/latest).
+Linkpad에서 물려받은 Touchpad·Keyboard·Media·TV·Connect 탭도 그대로 남아 있다. 기본 탭은 **Present**.
 
----
+## 단축키
 
-## Overview
+| Action | PowerPoint Windows | PowerPoint macOS | Google Slides |
+|---|---|---|---|
+| Next / Previous | → / ← | → / ← | → / ← |
+| Laser ON | Ctrl+L | Cmd+L | L (토글) |
+| Laser OFF | Ctrl+A | Cmd+A | L (토글) |
+| Black Screen | B | B | B |
+| Exit | Esc | Esc | Esc |
 
-**Linkpad** is a Bluetooth HID controller built natively for Android. It pairs with any host that supports Classic Bluetooth — macOS, Windows, Linux, iPadOS, Android TV, and most smart TVs — and shows up as a generic combo keyboard + mouse. The host doesn't need any driver, helper app, or pairing code beyond the standard Bluetooth flow.
+슬라이드 쇼(Present) 모드에서 발표 창이 입력 포커스를 가진 상태를 전제로 한다. HID 코드 값은 [docs/hid-protocol.md](docs/hid-protocol.md).
 
-Use it as a silent remote for your living-room TV, a backup keyboard when yours dies mid-meeting, or a desk-side trackpad when you want your laptop closed.
+## 사용법
 
----
+1. 앱 실행 → Bluetooth 권한 허용(Android 12+: 근처 기기).
+2. **Connect** 탭에서 호스트를 고르거나, PC의 Bluetooth 설정에서 휴대폰을 입력 장치로 페어링한다.
+3. **Present** 탭에서 프로필 선택 → 발표 프로그램을 슬라이드 쇼로 시작.
+4. 휴대폰 윗변을 화면 쪽으로 향하게 들고 **LASER**를 누른 채 움직인다.
+5. 포인터가 저절로 흐르면 휴대폰을 책상에 내려놓고 **Calibrate**.
 
-## Features
+## 빌드
 
-- **Touchpad** — laptop-class trackpad with 1-finger move, 2-finger scroll (vertical + horizontal AC Pan), 2-finger tap right-click, tap-to-drag, and a precision right-edge scroll strip.
-- **Software keyboard** — relays your typing to the host in real time. Optional Shortcuts row (Cmd / Ctrl + C/V/X/Z/A, Alt+Tab), F-keys, Edit cluster (Backspace / Del / Home / End / PgUp / PgDn / Insert), and Arrow cluster.
-- **Air mouse** — gyroscope-driven cursor with drift-free Game Mode (sensor fusion) and a low-pass filter fallback. Works globally in the background across all screens (e.g., while typing on the keyboard). Features adjustable sensitivity, noise dead zone, non-linear acceleration curve, axis invert, and per-button visibility.
-- **Media remote** — brightness, volume, mute, prev/next track, play/pause, plus press-and-hold FF/RW for continuous seeking.
-- **TV Remote** — dedicated tab with D-Pad ring, system keys (Back / Home / Menu), volume & channel controls, colour function keys (F1–F4), Power & Input/Source buttons, and a numeric keypad.
-- **Multi-host profiles** — save Mac / PC / iPad / TV profiles, each with its own target-OS layout and last-connected device. Switch in one tap.
-- **Quick Settings Tile** — connect or reconnect directly from the Android notification shade.
-- **Device Switcher Dropdown** — one-tap switch between paired hosts with Disconnect and Forget-device options.
-- **Themed UI** — SoulExtender Synth glassmorphic dark theme with electric violet, neon cyan, and synth magenta accents. Light / dark / system toggle.
+요구사항: **JDK 17** (AGP 8.5 / Gradle 8.9는 JDK 25에서 동작하지 않음), Android SDK Platform 35, Build-Tools 34.
 
----
+```bash
+export JAVA_HOME=/path/to/jdk-17
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties   # 커밋 금지(.gitignore 포함)
 
-See [changelog.md](changelog.md) for the full detailed changelog.
-
----
-
-## Screens
-
-| Touchpad | Keyboard | Air Mouse |
-| :-: | :-: | :-: |
-| Trackpad surface + edge scroll strip | Live typing relay + chip rows | Gyro cursor visualizer + click row |
-
-| Media | TV Remote | Connect | Settings |
-| :-: | :-: | :-: | :-: |
-| Brightness / volume / transport | D-Pad + numpad + system keys | Scan + paired history | Profiles, OS, theme, About |
-
----
-
-## Build
-
-### Android Studio (recommended)
-
-1. **File → Open** and select the project root.
-2. When prompted "Gradle Wrapper not found", choose **OK / Use Gradle from gradle-wrapper.properties**.
-3. Studio downloads everything. Hit **Run**.
-
-### Terminal
-
-Make sure you have JDK 17+ installed, then build the debug APK using:
-
-```sh
-./gradlew assembleDebug
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew test                 # JVM 단위·통합 테스트
+./gradlew lint                 # 신규 오류만 실패 (upstream 기존 지적은 app/lint-baseline.xml)
 ```
 
-### Variants
+### Release APK
 
-| Command | Output |
-| --- | --- |
-| `./gradlew assembleDebug` | `app-debug.apk` (`com.btremote.app.debug` suffix) |
-| `./gradlew assembleRelease` | R8-shrunk signed release APK |
-| `./gradlew bundleRelease` | AAB for Play Store |
-| `./gradlew lint` | Lint report |
-| `./gradlew test` | Unit tests |
-
----
-
-## Pair with a host
-
-1. Open Linkpad → **Connect** tab → tap **Scan**.
-2. Pick the device from the list (bonded devices appear first).
-3. On the host, accept the pairing request (Linkpad shows up as a combo keyboard + mouse named **Linkpad**).
-4. Done. Switch back to Touchpad / Keyboard / Media — anything you do is mirrored to the host instantly.
-
-After the first pair, the active profile remembers the device. Tap **QUICK** on the connection bar next launch — no scan needed.
-
-### Tested hosts
-
-- macOS 12+
-- Windows 10 / 11
-- Linux (BlueZ 5.50+)
-- iPadOS / iOS 14+
-- Android TV / Google TV
-- Most smart TVs (LG, Samsung) accept it as a BT keyboard
-
-> **Not supported:** Android phones as the *host*. Stock and skinned Android (MIUI / One UI / ColorOS) filters out HID-Combo from another phone. Not fixable app-side.
-
----
-
-## Tech stack
-
-- **Kotlin** + **Jetpack Compose** (no XML layouts)
-- **Hilt** dependency injection
-- **DataStore Preferences** (split across app prefs / paired devices / host profiles)
-- **BluetoothHidDevice** API for HID reports
-- **MVVM** with one ViewModel per screen
-- **Foreground Service** owns the HID profile proxy + device connection lifecycle
-- Min SDK 28 · Target SDK 35
-
----
-
-## Architecture
-
-```
-app/
-├── bluetooth/         HID descriptor, report sender, service, scan manager, QS tile
-├── data/              Preferences, paired-device cache, host profiles
-├── sensor/            Gyroscope reader for air mouse
-└── ui/
-    ├── components/    Connection bar, glass card, mouse buttons, sliders, toggles
-    ├── navigation/    Compose nav graph
-    ├── screens/       Touchpad / Keyboard / AirMouse / Media / TV / Connect / Settings / Onboarding
-    └── theme/         Material3 color, typography
+```bash
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release-unsigned.apk (R8 적용)
+${ANDROID_HOME}/build-tools/34.0.0/zipalign -p -f 4 app-release-unsigned.apk app-release-aligned.apk
+${ANDROID_HOME}/build-tools/34.0.0/apksigner sign --ks /secure/path/release.jks --out app-release.apk app-release-aligned.apk
 ```
 
-The HID descriptor is a byte-exact combo (Boot Keyboard + 5-button mouse with AC Pan + Consumer control). Mouse polling runs at ~125 Hz to match commercial HID devices. Keyboard input uses 6-key rollover with mutex-guarded slot allocation.
+서명 키(`*.jks`, `*.keystore`)와 비밀번호는 저장소에 넣지 않는다(`.gitignore`에 포함). 비밀번호는 명령행 인자 대신 `apksigner`의 대화형 입력이나 `--ks-pass env:VAR`를 쓴다.
 
----
+## 문서
 
-## Privacy
+- [docs/upstream-analysis.md](docs/upstream-analysis.md) — Linkpad 분석, 재사용/수정/제외 구분, 기반 커밋
+- [docs/architecture.md](docs/architecture.md) — 계층 구조, 세션 컨트롤러, Motion pipeline, 스레드 모델
+- [docs/hid-protocol.md](docs/hid-protocol.md) — Report Descriptor, Report 형식, 키 시퀀스
+- [docs/compatibility.md](docs/compatibility.md) — 기기·OS·앱 호환성 결과표 (현재 전부 Not Tested)
+- [docs/testing.md](docs/testing.md) — 테스트 목록·결과, 실기기 테스트 절차, Latency 측정 방법
+- [docs/progress.md](docs/progress.md) — Phase별 구현 내역과 남은 문제
+- [AGENTS.md](AGENTS.md) — 코딩 에이전트 작업 규칙
 
-Linkpad never connects to the internet. All Bluetooth traffic is local. Only data stored:
+## 라이선스
 
-- A list of recently paired devices (name + MAC), kept on-device.
-- Your settings (speeds, toggles, theme).
-- Host profiles you create.
-
-Nothing leaves your phone.
-
----
-
-## Contributing
-
-Issues and pull requests welcome. Before submitting:
-
-1. Run `./gradlew lint` and `./gradlew test`.
-2. Keep diffs focused — one feature or fix per PR.
-3. If you touch the HID descriptor, **re-pair every test host** before retesting (hosts cache the descriptor at bond time).
-
----
-
-## License
-
-MIT — see [LICENSE](LICENSE).
-
----
-
-## Author
-
-**Devdas Kumar** · [@Devdas-gupta](https://github.com/Devdas-gupta)
-
-If Linkpad saved you a Bluetooth dongle, a star on the repo is appreciated. ⭐
+MIT. [Linkpad](https://github.com/Devdas-gupta/linkpad) (MIT, Copyright (c) 2026 Devdas Kumar) 커밋 `e08cc8d`을 기반으로 한다. [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 참고.
