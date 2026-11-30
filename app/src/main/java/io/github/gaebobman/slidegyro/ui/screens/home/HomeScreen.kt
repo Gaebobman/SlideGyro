@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gaebobman.slidegyro.bluetooth.ConnectionState
 import io.github.gaebobman.slidegyro.bluetooth.isConnected
 import io.github.gaebobman.slidegyro.ui.components.ConnectionBar
+import io.github.gaebobman.slidegyro.presentation.presenter.PresenterScreen
 import io.github.gaebobman.slidegyro.ui.screens.airmouse.AirMouseScreen
 import io.github.gaebobman.slidegyro.ui.screens.connect.ConnectScreen
 import io.github.gaebobman.slidegyro.ui.screens.keyboard.KeyboardScreen
@@ -72,6 +74,7 @@ import io.github.gaebobman.slidegyro.ui.theme.GlowPrimary
 import io.github.gaebobman.slidegyro.ui.theme.NeonGreen
 
 private enum class Tab(val label: String, val icon: ImageVector, val accentColor: @Composable () -> Color) {
+    Presenter("Present", Icons.Outlined.Slideshow,        { ErrorRed }),
     Touchpad("Pad",      Icons.Outlined.Mouse,            { GlowPrimary }),
     Keyboard("Keys",     Icons.Outlined.Keyboard,         { GlowCyan }),
     AirMouse("Air",      Icons.Outlined.Navigation,       { GlowPink }),
@@ -89,7 +92,7 @@ fun HomeScreen(
     val state       by viewModel.connectionState.collectAsStateWithLifecycle()
     val quick       by viewModel.quickPairTarget.collectAsStateWithLifecycle()
     val pairedHistory by viewModel.pairedHistory.collectAsStateWithLifecycle()
-    var current     by remember { mutableStateOf(Tab.Touchpad) }
+    var current     by remember { mutableStateOf(Tab.Presenter) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -97,7 +100,7 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "LINKPAD",
+                        "SLIDEGYRO",
                         style = MaterialTheme.typography.titleMedium.copy(
                             letterSpacing = 4.sp
                         )
@@ -142,6 +145,7 @@ fun HomeScreen(
                     label = "tabContent"
                 ) { tab ->
                     when (tab) {
+                        Tab.Presenter -> PresenterScreen()
                         Tab.Touchpad -> TouchpadScreen()
                         Tab.Keyboard -> KeyboardScreen()
                         Tab.AirMouse -> AirMouseScreen()

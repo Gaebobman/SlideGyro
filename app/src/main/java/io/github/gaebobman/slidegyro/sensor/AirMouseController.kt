@@ -33,6 +33,12 @@ class AirMouseController @Inject constructor(
     private var sensorJob: Job? = null
     private var prefWatchJob: Job? = null
 
+    /**
+     * SlideGyro: set while the presenter session tracks motion, so the legacy global
+     * air mouse (if the user enabled it) can't inject a second motion stream.
+     */
+    @Volatile var suppressed: Boolean = false
+
     private val _tilt = MutableStateFlow(0f to 0f)
     /** Live (dx, dy) tilt for the crosshair display in AirMouseScreen. */
     val tilt: StateFlow<Pair<Float, Float>> = _tilt.asStateFlow()
@@ -69,7 +75,7 @@ class AirMouseController @Inject constructor(
             flow.collect { (dx, dy) ->
                 _tilt.value = dx to dy
                 val sender = reportSender
-                if (sender.isReady()) {
+                if (sender.isReady() && !suppressed) {
                     sender.queueMouseMove(dx.toInt(), dy.toInt())
                 }
             }
