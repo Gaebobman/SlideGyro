@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var controller: HidServiceController
     @Inject lateinit var preferencesRepository: PreferencesRepository
+    @Inject lateinit var presenterKeys: io.github.gaebobman.slidegyro.infrastructure.PresenterKeyRouter
 
     @Volatile
     private var serviceStarted: Boolean = false
@@ -152,11 +153,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        // SlideGyro: presenter volume-key controls take priority while the Present tab is shown.
+        if (presenterKeys.onKeyDown(keyCode, event?.repeatCount ?: 0)) return true
         if (handleVolumeKey(keyCode, true)) return true
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (presenterKeys.onKeyUp(keyCode)) return true
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (controller.connectionState.value is ConnectionState.Connected) {
                 val action = lastVolumeAction

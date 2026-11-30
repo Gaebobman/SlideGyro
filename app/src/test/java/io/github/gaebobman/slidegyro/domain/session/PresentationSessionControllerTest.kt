@@ -43,6 +43,7 @@ class FakeOutput : PresenterOutput {
 }
 
 class FakeMotion(override val kind: MotionSourceKind = MotionSourceKind.GAME_ROTATION_VECTOR) : MotionSource {
+    override var beamAxis = io.github.gaebobman.slidegyro.domain.motion.BeamAxis.TOP_EDGE
     var sink: AngularDeltaSink? = null
     var starts = 0
     override fun start(sink: AngularDeltaSink): Boolean {
@@ -72,7 +73,7 @@ class PresentationSessionControllerTest {
         val c = PresentationSessionController(
             scope.backgroundScope, out, motion, profile, nowMs = { now }
         ).also {
-            it.updateMotionSettings(MotionSettings(pixelsPerDegree = 10f, smoothing = 0f, deadZoneDegPerSec = 0f, acceleration = 0f))
+            it.updateMotionSettings(MotionSettings(holdBandDeg = 0f, pixelsPerDegree = 10f, smoothing = 0f, deadZoneDegPerSec = 0f, acceleration = 0f))
         }
         val state get() = c.state.value
         fun connect() { c.onConnectionChanged(true); scope.runCurrent() }

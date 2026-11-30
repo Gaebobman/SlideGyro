@@ -10,6 +10,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gaebobman.slidegyro.domain.model.PresentationProfile
 import io.github.gaebobman.slidegyro.domain.motion.MotionSettings
+import io.github.gaebobman.slidegyro.domain.motion.PointerMapping
+import io.github.gaebobman.slidegyro.domain.motion.BeamAxis
 import io.github.gaebobman.slidegyro.domain.session.PresentationSessionController
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,10 +31,13 @@ data class PresenterSettings(
     val reportRateHz: Int = PresentationSessionController.DEFAULT_REPORT_RATE_HZ,
     val haptics: Boolean = true,
     val keepScreenAwake: Boolean = true,
-    val portraitLock: Boolean = true
+    val portraitLock: Boolean = true,
+    val volumeKeys: Boolean = true,
+    val pointerMapping: PointerMapping = PointerMapping.DIRECT,
+    val beamAxis: BeamAxis = BeamAxis.TOP_EDGE
 ) {
     fun motionSettings() = MotionSettings.fromUserLevels(
-        sensitivity, smoothingPercent, deadZoneTenthsDeg, accelerationPercent, invertX, invertY
+        sensitivity, smoothingPercent, deadZoneTenthsDeg, accelerationPercent, invertX, invertY, pointerMapping
     )
 
     companion object {
@@ -60,6 +65,9 @@ class PresenterSettingsRepository @Inject constructor(
         val HAPTICS = booleanPreferencesKey("haptics")
         val KEEP_AWAKE = booleanPreferencesKey("keep_screen_awake")
         val PORTRAIT = booleanPreferencesKey("portrait_lock")
+        val VOLUME_KEYS = booleanPreferencesKey("volume_keys")
+        val POINTER_MAPPING = stringPreferencesKey("pointer_mapping")
+        val BEAM_AXIS = stringPreferencesKey("beam_axis")
     }
 
     val settings: Flow<PresenterSettings> = store.data.map { it.toSettings() }
@@ -77,7 +85,12 @@ class PresenterSettingsRepository @Inject constructor(
             reportRateHz = this[Keys.REPORT_RATE] ?: d.reportRateHz,
             haptics = this[Keys.HAPTICS] ?: d.haptics,
             keepScreenAwake = this[Keys.KEEP_AWAKE] ?: d.keepScreenAwake,
-            portraitLock = this[Keys.PORTRAIT] ?: d.portraitLock
+            portraitLock = this[Keys.PORTRAIT] ?: d.portraitLock,
+            volumeKeys = this[Keys.VOLUME_KEYS] ?: d.volumeKeys,
+            pointerMapping = this[Keys.POINTER_MAPPING]
+                ?.let { k -> PointerMapping.entries.firstOrNull { it.name == k } } ?: d.pointerMapping,
+            beamAxis = this[Keys.BEAM_AXIS]
+                ?.let { k -> BeamAxis.entries.firstOrNull { it.name == k } } ?: d.beamAxis
         )
     }
 
@@ -92,4 +105,7 @@ class PresenterSettingsRepository @Inject constructor(
     suspend fun setHaptics(v: Boolean) = store.edit { it[Keys.HAPTICS] = v }
     suspend fun setKeepScreenAwake(v: Boolean) = store.edit { it[Keys.KEEP_AWAKE] = v }
     suspend fun setPortraitLock(v: Boolean) = store.edit { it[Keys.PORTRAIT] = v }
+    suspend fun setVolumeKeys(v: Boolean) = store.edit { it[Keys.VOLUME_KEYS] = v }
+    suspend fun setPointerMapping(v: PointerMapping) = store.edit { it[Keys.POINTER_MAPPING] = v.name }
+    suspend fun setBeamAxis(v: BeamAxis) = store.edit { it[Keys.BEAM_AXIS] = v.name }
 }

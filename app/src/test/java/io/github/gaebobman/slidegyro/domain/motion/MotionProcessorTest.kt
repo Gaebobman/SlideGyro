@@ -11,7 +11,51 @@ class MotionProcessorTest {
     private val deg = PI / 180
     private val out = FloatArray(2)
     private fun proc(s: MotionSettings) = MotionProcessor(s)
-    private val linear = MotionSettings(pixelsPerDegree = 50f, smoothing = 0f, deadZoneDegPerSec = 0f, acceleration = 0f)
+    private val linear = MotionSettings(
+        mapping = PointerMapping.ACCELERATED,
+        pixelsPerDegree = 50f, smoothing = 0f, deadZoneDegPerSec = 0f, acceleration = 0f
+    )
+    private val direct = MotionSettings(mapping = PointerMapping.DIRECT, holdBandDeg = 0f, pixelsPerDegree = 50f, smoothing = 0f)
+
+    @Test
+    fun directIsLinearInAngle() {
+        val p = proc(direct)
+        var x = 0f
+        repeat(10) { p.process(-0.1 * deg, 0.0, 0.01, out); x += out[0] }
+        assertEquals(50f, x, 0.01f) // 1 deg right -> 50 px, regardless of speed
+    }
+
+    @Test
+    fun directKeepsSlowMotionThatVelocityDeadZoneDropped() {
+        val p = proc(direct.copy(holdBandDeg = 0.08f))
+        var x = 0f
+        // 0.5 deg/s for 2 s = 1 deg turned slowly
+        repeat(200) { p.process(-0.005 * deg, 0.0, 0.01, out); x += out[0] }
+        assertEquals(50f - 0.08f * 50f, x, 0.05f) // only the hold band is "owed", nothing lost
+    }
+
+    @Test
+    fun directReturnsToStartWhenPhoneReturns() {
+        val p = proc(direct.copy(holdBandDeg = 0.08f, smoothing = 0.4f))
+        var x = 0f; var y = 0f
+        repeat(50) { p.process(-0.3 * deg, 0.2 * deg, 0.01, out); x += out[0]; y += out[1] }   // fast out
+        repeat(500) { p.process(0.03 * deg, -0.02 * deg, 0.01, out); x += out[0]; y += out[1] } // slow back
+        repeat(50) { p.process(0.0, 0.0, 0.01, out); x += out[0]; y += out[1] }                 // settle
+        // within the hold band (0.08 deg = 4 px) of the start
+        assertTrue("x=$x", abs(x) <= 4.1f)
+        assertTrue("y=$y", abs(y) <= 4.1f)
+    }
+
+    @Test
+    fun directHoldBandSuppressesJitter() {
+        val p = proc(direct.copy(holdBandDeg = 0.08f))
+        var total = 0f
+        repeat(400) { i ->
+            val j = if (i % 2 == 0) 0.04 * deg else -0.04 * deg // +-0.04 deg tremor
+            p.process(j, -j, 0.01, out); total += abs(out[0]) + abs(out[1])
+        }
+        assertEquals(0f, total, 0f)
+    }
 
     @Test
     fun sensitivityIsPixelsPerDegree() {
@@ -92,6 +136,7 @@ class MotionProcessorTest {
     @Test
     fun userLevelsMapToPhysicalUnits() {
         val s = MotionSettings.fromUserLevels(10, 40, 15, 30, invertX = true, invertY = false)
+        assertEquals(PointerMapping.DIRECT, s.mapping)
         assertEquals(50f, s.pixelsPerDegree)
         assertEquals(0.4f, s.smoothing, 1e-6f)
         assertEquals(1.5f, s.deadZoneDegPerSec, 1e-6f)

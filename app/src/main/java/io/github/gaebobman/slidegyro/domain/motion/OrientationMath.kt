@@ -1,5 +1,7 @@
 package io.github.gaebobman.slidegyro.domain.motion
 
+import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -38,6 +40,8 @@ data class Quaternion(val w: Double, val x: Double, val y: Double, val z: Double
         out[2] = vz + w * tz + (x * ty - y * tx)
     }
 
+    fun rotate(v: DoubleArray, out: DoubleArray) = rotate(v[0], v[1], v[2], out)
+
     companion object {
         val IDENTITY = Quaternion(1.0, 0.0, 0.0, 0.0)
 
@@ -50,77 +54,109 @@ data class Quaternion(val w: Double, val x: Double, val y: Double, val z: Double
 }
 
 /**
- * Converts device rotation into presenter yaw/pitch.
+ * Laser-pointer geometry: the cursor follows where a *beam axis* fixed to the phone points.
  *
- * Grip model: the top edge of the phone (device +Y) points at the screen, like a laser
- * pointer. Yaw is rotation about world "up"; pitch is rotation about the horizontal axis
- * perpendicular to the pointing direction. Both are independent of how the phone is
- * rolled in the hand. If the phone points (almost) straight up or down, the pitch axis
- * falls back to device +X.
+ * The beam leaves the phone's top edge (device +Y) by default — that is how people picture
+ * a phone used as a laser pointer (hardware test 2026-11-30: an automatic top/back choice
+ * flipped between presses and swings stopped matching intent). The back (-Z) is optional.
  *
- * Sign convention: +yaw = turning left (counter-clockwise seen from above),
- * +pitch = tilting the top edge up. Mapping to screen pixels happens in [MotionProcessor].
+ *   horizontal = change of the beam's azimuth (about world up) — like a dot on a flat wall,
+ *                not shrunk by elevation; only softened when the beam is near vertical
+ *   vertical   = change of the beam's elevation
+ *
+ * Rolling the phone about the beam changes neither, so the result does not depend on how
+ * the phone sits in the hand. (Hardware test 2026-11-30: decomposing into "rotation about
+ * world up" + "rotation about the phone's width axis" moved diagonally when the phone was
+ * held 5–30° twisted.)
+ *
+ * Sign convention of outputs: out[0] = +left (counter-clockwise seen from above),
+ * out[1] = +up. Screen mapping happens in [MotionProcessor].
  */
+/** Which phone axis the virtual beam leaves from. */
+enum class BeamAxis { TOP_EDGE, BACK }
+
 object OrientationMath {
 
-    /** |horizontal component of the pointing axis| below which pitch falls back to device X. */
-    private const val DEGENERATE_HORIZONTAL = 0.25
+    val AXIS_TOP: DoubleArray get() = doubleArrayOf(0.0, 1.0, 0.0)
+    val AXIS_BACK: DoubleArray get() = doubleArrayOf(0.0, 0.0, -1.0)
 
-    /**
-     * World-frame relative rotation from [prev] to [cur]:
-     *   q_delta(world) = q_cur * q_prev^-1   (equivalently q_prev * (q_prev^-1 * q_cur) * q_prev^-1,
-     *   i.e. the body-frame delta inverse(q_prev) * q_cur expressed in world coordinates).
-     * out[0] = yaw (rad), out[1] = pitch (rad).
-     */
-    fun yawPitchDelta(prev: Quaternion, cur: Quaternion, out: DoubleArray, scratch: DoubleArray = DoubleArray(3)) {
-        var d = cur * prev.conjugate()
-        if (d.w < 0) d = Quaternion(-d.w, -d.x, -d.y, -d.z) // shortest arc
-        val vn = sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
-        val k = if (vn < 1e-9) 2.0 else 2.0 * atan2(vn, d.w) / vn
-        val rx = d.x * k
-        val ry = d.y * k
-        val rz = d.z * k
+    /** Below this cos(elevation) the azimuth is ill-defined (beam almost vertical). */
+    private const val MIN_HORIZONTAL = 1e-3
 
-        // yaw: component about world up (0,0,1)
-        out[0] = rz
+    /** Horizontal output fades out linearly below this cos(elevation) (beam steeper than ~73°). */
+    private const val FADE_HORIZONTAL = 0.3
 
-        // pitch axis: pointing x up = (p.y, -p.x, 0)
-        cur.rotate(0.0, 1.0, 0.0, scratch)
-        val px = scratch[0]
-        val py = scratch[1]
-        val h = sqrt(px * px + py * py)
-        if (h >= DEGENERATE_HORIZONTAL) {
-            out[1] = (rx * py - ry * px) / h
-        } else {
-            cur.rotate(1.0, 0.0, 0.0, scratch)
-            out[1] = rx * scratch[0] + ry * scratch[1] + rz * scratch[2]
-        }
+    private fun fade(h: Double) = (h / FADE_HORIZONTAL).coerceIn(0.0, 1.0)
+
+    fun axisOf(beam: BeamAxis): DoubleArray = when (beam) {
+        BeamAxis.TOP_EDGE -> AXIS_TOP
+        BeamAxis.BACK -> AXIS_BACK
     }
 
     /**
-     * Gyroscope fallback: project body angular velocity (rad/s, device frame) onto the
-     * same yaw/pitch axes, using the gravity direction measured by the accelerometer
-     * (device frame, pointing up when the phone is at rest).
-     * out[0] = yaw rate, out[1] = pitch rate (rad/s).
+     * Beam motion between two orientations. out[0] = horizontal (rad, +left), out[1] = vertical (rad, +up).
+     */
+    fun pointingDelta(
+        prev: Quaternion,
+        cur: Quaternion,
+        axis: DoubleArray,
+        out: DoubleArray,
+        a: DoubleArray = DoubleArray(3),
+        b: DoubleArray = DoubleArray(3)
+    ) {
+        prev.rotate(axis, a)
+        cur.rotate(axis, b)
+        val hA = sqrt(a[0] * a[0] + a[1] * a[1])
+        val hB = sqrt(b[0] * b[0] + b[1] * b[1])
+        val elA = asin(a[2].coerceIn(-1.0, 1.0))
+        val elB = asin(b[2].coerceIn(-1.0, 1.0))
+        out[1] = elB - elA
+        if (hA < MIN_HORIZONTAL || hB < MIN_HORIZONTAL) {
+            out[0] = 0.0
+            return
+        }
+        var dAz = atan2(b[1], b[0]) - atan2(a[1], a[0]) // counter-clockwise (= left) positive
+        if (dAz > PI) dAz -= 2 * PI
+        if (dAz < -PI) dAz += 2 * PI
+        out[0] = dAz * fade(hB)
+    }
+
+    /**
+     * Gyroscope fallback: rates of the same quantities from body angular velocity (rad/s)
+     * and gravity "up" (device frame). out[0] = horizontal rate (+left), out[1] = vertical rate (+up).
      */
     fun projectGyro(
         wx: Double, wy: Double, wz: Double,
         gx: Double, gy: Double, gz: Double,
+        axis: DoubleArray,
         out: DoubleArray
     ) {
         val gn = sqrt(gx * gx + gy * gy + gz * gz)
         if (gn < 1e-6) {
-            // No gravity estimate: assume the phone is held flat, screen up.
-            out[0] = wz
+            // No gravity estimate: assume the beam is horizontal and the phone level.
+            out[0] = if (axis[2] != 0.0) wy else wz
             out[1] = wx
             return
         }
-        val ux = gx / gn
-        val uy = gy / gn
-        val uz = gz / gn
-        out[0] = wx * ux + wy * uy + wz * uz
-        // right = (0,1,0) x up = (uz, 0, -ux)
-        val h = sqrt(uz * uz + ux * ux)
-        out[1] = if (h >= DEGENERATE_HORIZONTAL) (wx * uz - wz * ux) / h else wx
+        val ux = gx / gn; val uy = gy / gn; val uz = gz / gn
+        val dx = axis[0]; val dy = axis[1]; val dz = axis[2]
+        // d' = w x d  (beam velocity; dot products are frame-invariant)
+        val px = wy * dz - wz * dy
+        val py = wz * dx - wx * dz
+        val pz = wx * dy - wy * dx
+        val du = dx * ux + dy * uy + dz * uz
+        val c2 = 1 - du * du
+        if (c2 < MIN_HORIZONTAL * MIN_HORIZONTAL) {
+            out[0] = 0.0; out[1] = 0.0
+            return
+        }
+        val c = sqrt(c2)
+        out[1] = (px * ux + py * uy + pz * uz) / c
+        // h = d - (d.u)u ; azimuth rate (ccw) = ((u x h) . d') / |h|^2 ; horizontal = that * cos(el)
+        val hx = dx - du * ux; val hy = dy - du * uy; val hz = dz - du * uz
+        val cx = uy * hz - uz * hy
+        val cy = uz * hx - ux * hz
+        val cz = ux * hy - uy * hx
+        out[0] = (cx * px + cy * py + cz * pz) / c2 * fade(c)
     }
 }

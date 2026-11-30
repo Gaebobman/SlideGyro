@@ -41,6 +41,9 @@ fun interface AngularDeltaSink {
 interface MotionSource {
     val kind: MotionSourceKind
 
+    /** Which phone axis the virtual beam leaves from; applied on the next start(). */
+    var beamAxis: io.github.gaebobman.slidegyro.domain.motion.BeamAxis
+
     /** @return false if no usable sensor exists. Calling start() while running restarts it. */
     fun start(sink: AngularDeltaSink): Boolean
 

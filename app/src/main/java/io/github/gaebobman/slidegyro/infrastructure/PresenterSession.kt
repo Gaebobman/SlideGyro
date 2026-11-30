@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 class PresenterSession @Inject constructor(
     hidController: HidServiceController,
     output: HidPresenterOutput,
-    motionSource: AndroidMotionSource,
+    private val motionSource: AndroidMotionSource,
     settingsRepository: PresenterSettingsRepository,
     airMouseController: AirMouseController
 ) {
@@ -42,6 +42,7 @@ class PresenterSession @Inject constructor(
         }
         scope.launch {
             settingsRepository.settings.collect { s ->
+                motionSource.beamAxis = s.beamAxis
                 controller.setProfile(s.profile)
                 controller.updateMotionSettings(s.motionSettings())
                 controller.setReportRateHz(s.reportRateHz)

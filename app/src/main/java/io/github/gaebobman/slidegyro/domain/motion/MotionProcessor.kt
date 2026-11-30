@@ -4,6 +4,19 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
 
+/** How hand rotation becomes cursor motion. */
+enum class PointerMapping {
+    /**
+     * Cursor offset follows the angle turned since the press, 1:1 and linear. Turning back
+     * returns the cursor to where it started. Only a tiny position hold band (hysteresis)
+     * and smoothing fight jitter; no motion is thrown away. (Default since hardware test
+     * 2026-11-30: velocity dead zone + acceleration made slow aiming feel "stuck".)
+     */
+    DIRECT,
+    /** Velocity based: dead zone on angular speed + non-linear acceleration (mouse-like). */
+    ACCELERATED
+}
+
 /**
  * User-facing motion tuning, already converted to physical units.
  *
@@ -13,6 +26,9 @@ import kotlin.math.sqrt
  * @param acceleration     0 = linear, 1 = up to 3x gain on fast flicks
  */
 data class MotionSettings(
+    val mapping: PointerMapping = PointerMapping.DIRECT,
+    /** DIRECT only: hysteresis band in degrees; cursor holds until the angle leaves it. */
+    val holdBandDeg: Float = 0.08f,
     val pixelsPerDegree: Float = 50f,
     val smoothing: Float = 0.4f,
     val deadZoneDegPerSec: Float = 1.0f,
@@ -30,8 +46,10 @@ data class MotionSettings(
             deadZoneTenthsDeg: Int,     // 0..50  (0.0..5.0 deg/s)
             accelerationPercent: Int,   // 0..100
             invertX: Boolean,
-            invertY: Boolean
+            invertY: Boolean,
+            mapping: PointerMapping = PointerMapping.DIRECT
         ) = MotionSettings(
+            mapping = mapping,
             pixelsPerDegree = sensitivityLevel.coerceIn(1, 20) * 5f,
             smoothing = smoothingPercent.coerceIn(0, 90) / 100f,
             deadZoneDegPerSec = deadZoneTenthsDeg.coerceIn(0, 50) / 10f,
@@ -65,10 +83,20 @@ class MotionProcessor(settings: MotionSettings = MotionSettings.DEFAULT) {
     private var fPitch = 0.0
     private var initialized = false
 
+    // DIRECT mapping state (radians since reset)
+    private var sumYaw = 0.0
+    private var sumPitch = 0.0
+    private var heldYaw = 0.0
+    private var heldPitch = 0.0
+
     fun reset() {
         fYaw = 0.0
         fPitch = 0.0
         initialized = false
+        sumYaw = 0.0
+        sumPitch = 0.0
+        heldYaw = 0.0
+        heldPitch = 0.0
     }
 
     /**
@@ -81,8 +109,9 @@ class MotionProcessor(settings: MotionSettings = MotionSettings.DEFAULT) {
         out[0] = 0f
         out[1] = 0f
         // Sample gaps (sensor paused, thread stalled) would turn into a jump: drop them.
-        if (dtSec <= 0.0 || dtSec > MAX_DT_SEC) return
         val s = settings
+        if (s.mapping == PointerMapping.DIRECT) return processDirect(s, yawRad, pitchRad, dtSec, out)
+        if (dtSec <= 0.0 || dtSec > MAX_DT_SEC) return
 
         val yawRate = yawRad / dtSec - biasYaw
         val pitchRate = pitchRad / dtSec - biasPitch
@@ -118,7 +147,48 @@ class MotionProcessor(settings: MotionSettings = MotionSettings.DEFAULT) {
         out[1] = dy.toFloat()
     }
 
+    /**
+     * Displacement mapping: integrate the angle since reset, low-pass it, pass it through a
+     * small hysteresis band, and emit the change of that held angle as pixels.
+     */
+    private fun processDirect(s: MotionSettings, yawRad: Double, pitchRad: Double, dtSec: Double, out: FloatArray) {
+        // The angle delta itself is valid even after a gap; dt is only needed for bias removal.
+        if (dtSec <= 0.0 || dtSec > MAX_DIRECT_DT_SEC) return
+        sumYaw += yawRad - biasYaw * dtSec
+        sumPitch += pitchRad - biasPitch * dtSec
+
+        val keep = s.smoothing.coerceIn(0f, 0.95f).toDouble()
+        if (!initialized) {
+            fYaw = sumYaw
+            fPitch = sumPitch
+            initialized = true
+        } else {
+            fYaw += (1 - keep) * (sumYaw - fYaw)
+            fPitch += (1 - keep) * (sumPitch - fPitch)
+        }
+
+        val band = s.holdBandDeg.coerceAtLeast(0f) * DEG_TO_RAD
+        val ex = fYaw - heldYaw
+        val ey = fPitch - heldPitch
+        val dist = sqrt(ex * ex + ey * ey)
+        if (dist <= band || dist == 0.0) return
+        val k = (dist - band) / dist
+        val stepYaw = ex * k
+        val stepPitch = ey * k
+        heldYaw += stepYaw
+        heldPitch += stepPitch
+
+        val gainPerRad = s.pixelsPerDegree * RAD_TO_DEG
+        var dx = -stepYaw * gainPerRad
+        var dy = -stepPitch * gainPerRad
+        if (s.invertX) dx = -dx
+        if (s.invertY) dy = -dy
+        out[0] = dx.toFloat()
+        out[1] = dy.toFloat()
+    }
+
     companion object {
+        const val MAX_DIRECT_DT_SEC = 0.5
         const val MAX_DT_SEC = 0.1
         const val ACCEL_START_DEG_PER_SEC = 20.0
         const val ACCEL_RANGE_DEG_PER_SEC = 60.0

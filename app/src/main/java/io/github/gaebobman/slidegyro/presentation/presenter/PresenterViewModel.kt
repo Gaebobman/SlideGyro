@@ -31,7 +31,8 @@ sealed interface CalibrationUi {
 class PresenterViewModel @Inject constructor(
     private val session: PresenterSession,
     hidController: HidServiceController,
-    private val settingsRepository: PresenterSettingsRepository
+    private val settingsRepository: PresenterSettingsRepository,
+    private val keyRouter: io.github.gaebobman.slidegyro.infrastructure.PresenterKeyRouter
 ) : ViewModel() {
 
     private val controller get() = session.controller
@@ -57,6 +58,7 @@ class PresenterViewModel @Inject constructor(
     fun toggleHostLaser() = controller.toggleHostLaserManually()
     fun confirmHostLaser(state: HostLaserState) = controller.confirmHostLaser(state)
     fun onHostPause() = controller.onHostPause()
+    fun setVisible(v: Boolean) = keyRouter.setPresenterVisible(v)
 
     fun calibrate() {
         if (_calibration.value == CalibrationUi.Running) return
@@ -77,6 +79,9 @@ class PresenterViewModel @Inject constructor(
     fun setHaptics(v: Boolean) = save { settingsRepository.setHaptics(v) }
     fun setKeepScreenAwake(v: Boolean) = save { settingsRepository.setKeepScreenAwake(v) }
     fun setPortraitLock(v: Boolean) = save { settingsRepository.setPortraitLock(v) }
+    fun setVolumeKeys(v: Boolean) = save { settingsRepository.setVolumeKeys(v) }
+    fun setBeamAxis(v: io.github.gaebobman.slidegyro.domain.motion.BeamAxis) = save { settingsRepository.setBeamAxis(v) }
+    fun setPointerMapping(v: io.github.gaebobman.slidegyro.domain.motion.PointerMapping) = save { settingsRepository.setPointerMapping(v) }
 
     private fun save(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
