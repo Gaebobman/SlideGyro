@@ -98,6 +98,14 @@ android {
         abi { enableSplit = true }
     }
 
+    lint {
+        // Pre-existing Linkpad findings (MissingPermission etc.) are recorded in
+        // lint-baseline.xml; any NEW error fails the build. See docs/testing.md.
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+        checkDependencies = false
+    }
+
     dependenciesInfo {
         // Strip Play-Integrity dep info block; smaller APK
         includeInApk = false
