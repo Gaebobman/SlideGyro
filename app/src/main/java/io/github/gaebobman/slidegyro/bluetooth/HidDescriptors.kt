@@ -10,9 +10,11 @@ object HidDescriptors {
     const val REPORT_ID_MOUSE: Byte = 2
     const val REPORT_ID_CONSUMER: Byte = 3
 
-    const val SDP_NAME = "Linkpad"
-    const val SDP_DESCRIPTION = "Wireless Keyboard & Mouse"
-    const val SDP_PROVIDER = "Linkpad"
+    // SlideGyro: SDP strings renamed. The report descriptor bytes below are unchanged
+    // from Linkpad e08cc8d (see docs/hid-protocol.md).
+    const val SDP_NAME = "SlideGyro"
+    const val SDP_DESCRIPTION = "Presenter Keyboard & Mouse"
+    const val SDP_PROVIDER = "SlideGyro"
     // 0xC0 = Combo (Keyboard + Pointing) per HID 1.1 SDP.
     const val SUBCLASS: Byte = 0xC0.toByte()
     const val COUNTRY: Byte = 0x21  // US

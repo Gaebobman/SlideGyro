@@ -111,10 +111,11 @@ class MainActivity : ComponentActivity() {
             if (hasBluetoothPermissions()) {
                 startServiceOnce()
             } else {
-                // BUG 14 — BLUETOOTH_ADVERTISE removed: unrelated to HID scanning
+                // SlideGyro: BLUETOOTH_ADVERTISE is needed for ACTION_REQUEST_DISCOVERABLE on API 31+.
                 val toRequest = mutableListOf(
                     Manifest.permission.BLUETOOTH_CONNECT,
-                    Manifest.permission.BLUETOOTH_SCAN
+                    Manifest.permission.BLUETOOTH_SCAN,
+                    Manifest.permission.BLUETOOTH_ADVERTISE
                 )
                 permLauncher.launch(toRequest.toTypedArray())
             }
