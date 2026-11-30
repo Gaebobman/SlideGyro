@@ -74,13 +74,14 @@ import io.github.gaebobman.slidegyro.ui.theme.GlowPrimary
 import io.github.gaebobman.slidegyro.ui.theme.NeonGreen
 
 private enum class Tab(val label: String, val icon: ImageVector, val accentColor: @Composable () -> Color) {
-    Presenter("Present", Icons.Outlined.Slideshow,        { ErrorRed }),
-    Touchpad("Pad",      Icons.Outlined.Mouse,            { GlowPrimary }),
-    Keyboard("Keys",     Icons.Outlined.Keyboard,         { GlowCyan }),
-    AirMouse("Air",      Icons.Outlined.Navigation,       { GlowPink }),
-    Media   ("Media",    Icons.Outlined.PlayCircleOutline, { NeonGreen }),
-    TvRemote("TV",       Icons.Outlined.Tv,               { Color(0xFFFFD93D) }),
-    Connect ("Connect",  Icons.Outlined.Bluetooth,        { GlowCyan })
+    // One accent for every tab: the colour says "selected", not "which tab".
+    Presenter("Present", Icons.Outlined.Slideshow,        { MaterialTheme.colorScheme.primary }),
+    Touchpad("Pad",      Icons.Outlined.Mouse,            { MaterialTheme.colorScheme.primary }),
+    Keyboard("Keys",     Icons.Outlined.Keyboard,         { MaterialTheme.colorScheme.primary }),
+    AirMouse("Air",      Icons.Outlined.Navigation,       { MaterialTheme.colorScheme.primary }),
+    Media   ("Media",    Icons.Outlined.PlayCircleOutline, { MaterialTheme.colorScheme.primary }),
+    TvRemote("TV",       Icons.Outlined.Tv,               { MaterialTheme.colorScheme.primary }),
+    Connect ("Link",     Icons.Outlined.Bluetooth,        { MaterialTheme.colorScheme.primary })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,10 +101,9 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "SLIDEGYRO",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            letterSpacing = 4.sp
-                        )
+                        "SlideGyro",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 },
                 actions = {
@@ -113,7 +113,7 @@ fun HomeScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
@@ -169,27 +169,18 @@ private fun SynthNavBar(
     connectionState: ConnectionState,
     onSelect: (Tab) -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, MaterialTheme.colorScheme.surface)
-                )
-            )
-    ) {
+    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outline)
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(GlassDark)
-                .border(
-                    1.dp,
-                    GlassBorderDark,
-                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                )
                 .navigationBarsPadding()
-                .padding(horizontal = 6.dp, vertical = 10.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -223,23 +214,10 @@ private fun SynthNavItem(
         Column(
             modifier = Modifier
                 .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    if (selected)
-                        Brush.verticalGradient(
-                            listOf(accent.copy(alpha = 0.25f), accent.copy(alpha = 0.10f))
-                        )
-                    else
-                        Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                )
-                .then(
-                    if (selected)
-                        Modifier.border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    else
-                        Modifier
-                )
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
                 .pointerInput(tab) { detectTapGestures(onTap = { onClick() }) }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -252,6 +230,7 @@ private fun SynthNavItem(
             Spacer(Modifier.height(3.dp))
             Text(
                 text  = tab.label,
+                maxLines = 1,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
             )

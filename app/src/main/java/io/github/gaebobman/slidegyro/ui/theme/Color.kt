@@ -2,35 +2,48 @@ package io.github.gaebobman.slidegyro.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ── SoulExtender Synth Dark Palette ──────────────────────────────────────────
-val BackgroundDark       = Color(0xFF04040F)   // near-void deep navy
-val SurfaceDark          = Color(0xFF0A0A20)   // deep indigo glass base
-val SurfaceVariantDark   = Color(0xFF12122E)   // slightly lighter glass
-val GlassDark            = Color(0x14FFFFFF)   // 8% white — glass fill
-val GlassBorderDark      = Color(0x26FFFFFF)   // 15% white — glass rim
-val GlowPrimary          = Color(0xFF7C3AED)   // electric violet
-val GlowCyan             = Color(0xFF06B6D4)   // neon cyan
-val GlowPink             = Color(0xFFEC4899)   // synth magenta
-val NeonGreen            = Color(0xFF00E5A0)   // accent teal-green
-val TextPrimary          = Color(0xFFE8EAFF)   // cool white
-val TextSecondary        = Color(0xFF7A82A8)   // muted slate
-val DividerDark          = Color(0x1AFFFFFF)   // 10% white divider
-val ErrorRed             = Color(0xFFFF4757)   // neon red
-val SuccessGreen         = Color(0xFF00E5A0)   // same as NeonGreen
+// ── SlideGyro palette: warm neutrals + a single clay accent ─────────────────
+// Upstream (Linkpad) names are kept so every existing screen picks up the new
+// palette without touching its code. Comments give the new meaning.
 
-// ── Glassmorphism gradient helpers ───────────────────────────────────────────
-val GlassGradientTop     = Color(0x20FFFFFF)   // top sheen
-val GlassGradientBottom  = Color(0x06FFFFFF)   // fade out
+// Accents
+val Clay                 = Color(0xFFD97757)   // primary accent
+val ClayDeep             = Color(0xFFC6613F)   // pressed / light-theme text accent
+val Sky                  = Color(0xFF6A9BCC)
+val Olive                = Color(0xFF788C5D)
+val Rose                 = Color(0xFFC46686)
+val Brick                = Color(0xFFBF4D43)
 
-// ── Touchpad gradient (synth grid look) ─────────────────────────────────────
-val TouchpadGradientStart = Color(0xFF0D0A2A)  // purple-dark
-val TouchpadGradientEnd   = Color(0xFF04040F)  // void
+val GlowPrimary          = Clay                // was electric violet
+val GlowCyan             = Sky                 // was neon cyan
+val GlowPink             = Rose                // was synth magenta
+val NeonGreen            = Olive               // was teal-green
+val SuccessGreen         = Olive
+val ErrorRed             = Brick
 
-// ── Light palette (minimal, kept for completeness) ────────────────────────────
-val BackgroundLight      = Color(0xFFF0F4FF)
-val SurfaceLight         = Color(0xFFFFFFFF)
-val SurfaceVariantLight  = Color(0xFFE8EDF8)
-val PrimaryBlueLight     = Color(0xFF5B21B6)
-val TextPrimaryLight     = Color(0xFF0A0F1E)
-val TextSecondaryLight   = Color(0xFF64748B)
-val DividerColorLight    = Color(0xFFCBD5E1)
+// Dark theme (warm charcoal)
+val BackgroundDark       = Color(0xFF1F1E1D)
+val SurfaceDark          = Color(0xFF262624)
+val SurfaceVariantDark   = Color(0xFF30302E)
+val TextPrimary          = Color(0xFFF5F4EE)
+val TextSecondary        = Color(0xFFA6A39A)
+val DividerDark          = Color(0xFF3D3D3A)
+
+// Neutral translucent fills that read on both light and dark backgrounds
+val GlassDark            = Color(0x14858275)
+val GlassBorderDark      = Color(0x33858275)
+val GlassGradientTop     = Color(0x10858275)
+val GlassGradientBottom  = Color(0x05858275)
+
+// Touchpad surface (flat)
+val TouchpadGradientStart = Color(0xFF2A2A28)
+val TouchpadGradientEnd   = Color(0xFF262624)
+
+// Light theme (ivory)
+val BackgroundLight      = Color(0xFFF5F4EE)
+val SurfaceLight         = Color(0xFFFAF9F5)
+val SurfaceVariantLight  = Color(0xFFECEAE2)
+val PrimaryBlueLight     = Clay                // light-theme primary
+val TextPrimaryLight     = Color(0xFF1F1E1D)
+val TextSecondaryLight   = Color(0xFF6B6A65)
+val DividerColorLight    = Color(0xFFDDDBD1)
