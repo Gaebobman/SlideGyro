@@ -4,15 +4,16 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHidDevice
 import android.util.Log
+import io.github.gaebobman.slidegyro.infrastructure.hid.HidReportEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.max
-import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,9 +143,63 @@ class HidReportSender @Inject constructor() {
 
     fun queueMouseMove(dx: Int, dy: Int) {
         if (!isReady()) return
-        accumX.addAndGet(dx)
-        accumY.addAndGet(dy)
+        // SlideGyro: bound the backlog so a stalled link can't build an unbounded queue
+        // (the coalesce loop re-adds clamped excess, which used to grow without limit).
+        accumX.updateAndGet { (it + dx).coerceIn(-MAX_PENDING_MOTION, MAX_PENDING_MOTION) }
+        accumY.updateAndGet { (it + dy).coerceIn(-MAX_PENDING_MOTION, MAX_PENDING_MOTION) }
         mouseDirty.set(true)
+    }
+
+    /** SlideGyro: drop relative motion that has been queued but not yet sent. Buttons are kept. */
+    fun discardPendingMotion() {
+        accumX.set(0)
+        accumY.set(0)
+        mouseDirty.set(false)
+    }
+
+    /**
+     * SlideGyro: press one key chord and always release it.
+     * Report sequence: [mods] -> [mods+key] -> hold -> [mods] -> [all up]. Sending the
+     * modifier before the key avoids hosts that sample the key before the modifier.
+     * Returns true only if every report was accepted by the local Bluetooth stack.
+     */
+    suspend fun tapChord(usage: Int, modifiers: Int, holdMs: Long = 20L): Boolean {
+        if (!isReady()) return false
+        var ok = true
+        try {
+            kbMutex.withLock {
+                kbSlots.fill(0)
+                kbModifiers = modifiers and 0xFF
+                if (modifiers != 0) ok = sendKeyboardState() && ok
+                kbSlots[0] = usage and 0xFF
+                ok = sendKeyboardState() && ok
+            }
+            delay(holdMs)
+        } finally {
+            withContext(NonCancellable) {
+                kbMutex.withLock {
+                    kbSlots.fill(0)
+                    if (modifiers != 0) ok = sendKeyboardState() && ok
+                    kbModifiers = 0
+                    ok = sendKeyboardState() && ok
+                }
+            }
+        }
+        return ok
+    }
+
+    /** SlideGyro: clear local key/button/motion state and tell the host nothing is pressed. */
+    suspend fun releaseAll(): Boolean {
+        mouseButtonsAtomic.set(0)
+        discardPendingMotion()
+        accumScroll.set(0); accumHScroll.set(0)
+        return kbMutex.withLock {
+            kbSlots.fill(0)
+            kbModifiers = 0
+            val k = sendKeyboardState()
+            val m = sendMouseReport(0, 0, 0, 0, 0)
+            k && m
+        }
     }
 
     fun queueScroll(delta: Int) {
@@ -190,16 +245,7 @@ class HidReportSender @Inject constructor() {
     private fun sendMouseReport(buttons: Int, dx: Int, dy: Int, scroll: Int, hScroll: Int = 0): Boolean {
         val device = connectedDevice ?: return false
         val hid = hidDevice ?: return false
-        val cx = dx.coerceIn(-127, 127)
-        val cy = dy.coerceIn(-127, 127)
-        val cs = scroll.coerceIn(-127, 127)
-        val ch = hScroll.coerceIn(-127, 127)
-        val payload = ByteArray(5)
-        payload[0] = (buttons and 0x1F).toByte()
-        payload[1] = cx.toByte()
-        payload[2] = cy.toByte()
-        payload[3] = cs.toByte()
-        payload[4] = ch.toByte()
+        val payload = HidReportEncoder.mouse(buttons, dx, dy, scroll, hScroll)
         return safeSend { hid.sendReport(device, HidDescriptors.REPORT_ID_MOUSE.toInt(), payload) }
     }
 
@@ -252,11 +298,7 @@ class HidReportSender @Inject constructor() {
     private fun sendKeyboardState(): Boolean {
         val device = connectedDevice ?: return false
         val hid = hidDevice ?: return false
-        val payload = ByteArray(8)
-        payload[0] = (kbModifiers and 0xFF).toByte()
-        payload[1] = 0x00
-        for (i in 0 until 6) payload[2 + i] = (kbSlots[i] and 0xFF).toByte()
-        Log.d(TAG, "sendKeyboardState: mod=${payload[0].toInt() and 0xFF} slots=${payload.slice(2..7).map { it.toInt() and 0xFF }}")
+        val payload = HidReportEncoder.keyboard(kbModifiers, kbSlots)
         return safeSend { hid.sendReport(device, HidDescriptors.REPORT_ID_KEYBOARD.toInt(), payload) }
     }
 
@@ -313,7 +355,10 @@ class HidReportSender @Inject constructor() {
         false
     }
 
-    private fun clamp8(value: Int): Byte = min(127, max(-127, value)).toByte()
+    private companion object {
+        /** Upper bound on queued, not-yet-sent relative motion per axis (~8 reports). */
+        const val MAX_PENDING_MOTION = 127 * 8
+    }
 
     fun resetState() {
         mouseButtonsAtomic.set(0)
