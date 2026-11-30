@@ -19,8 +19,8 @@
 -keep class dagger.hilt.android.internal.managers.** { *; }
 
 # Keep Hilt_* shadow classes — Activity/Application subclasses
--keep class com.btremote.app.Hilt_* { *; }
--keep class com.btremote.app.**.Hilt_* { *; }
+-keep class io.github.gaebobman.slidegyro.Hilt_* { *; }
+-keep class io.github.gaebobman.slidegyro.**.Hilt_* { *; }
 
 # ── Kotlin metadata for Compose + reflection ──
 -keep class kotlin.Metadata { *; }
@@ -32,12 +32,12 @@
 -keepclassmembers class * extends android.bluetooth.BluetoothProfile$ServiceListener {
     public *;
 }
--keep class com.btremote.app.bluetooth.HidDescriptors { *; }
--keep class com.btremote.app.bluetooth.HidDescriptors$* { *; }
+-keep class io.github.gaebobman.slidegyro.bluetooth.HidDescriptors { *; }
+-keep class io.github.gaebobman.slidegyro.bluetooth.HidDescriptors$* { *; }
 
 # ── App ViewModels — Hilt instantiates via generated factory ──
--keep,allowobfuscation class com.btremote.app.**ViewModel
--keep,allowobfuscation class com.btremote.app.**ViewModel_HiltModules*
+-keep,allowobfuscation class io.github.gaebobman.slidegyro.**ViewModel
+-keep,allowobfuscation class io.github.gaebobman.slidegyro.**ViewModel_HiltModules*
 
 # ── DataStore proto generated — keep field readers ──
 -keepclassmembers class androidx.datastore.preferences.protobuf.** { *; }

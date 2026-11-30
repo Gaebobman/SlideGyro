@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.btremote.app"
+    namespace = "io.github.gaebobman.slidegyro"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.btremote.app"
+        applicationId = "io.github.gaebobman.slidegyro"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 1
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

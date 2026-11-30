@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BTRemote"
+rootProject.name = "SlideGyro"
 include(":app")
